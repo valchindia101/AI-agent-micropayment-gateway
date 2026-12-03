@@ -1,0 +1,318 @@
+<div class="space-y-8">
+  <!-- Out-of-band sync for header agent selector -->
+  <select
+    id="agent-select"
+    name="agent_id"
+    hx-get="/dashboard/partials/agent-panel"
+    hx-target="#agent-panel"
+    hx-swap="innerHTML"
+    hx-swap-oob="true"
+    class="bg-slate-800 border border-slate-700 text-sm text-white rounded-lg px-3 py-1.5 focus:outline-none focus:border-emerald-500"
+  >
+    {% for ag in agents %}
+      <option value="{{ ag.agent_id }}" {% if ag.agent_id == selected_agent_id %}selected{% endif %}>
+        {{ ag.agent_id }} ({{ ag.spent_today }} / {{ ag.daily_cap }} USDC)
+      </option>
+    {% endfor %}
+  </select>
+
+  <!-- Top Row: Budget Guardrails + Interactive 402 Handshake Simulator -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Agent Spend Cap Card -->
+    <section class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-xl p-6 flex flex-col justify-between">
+      {% if summary %}
+      <div>
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <div>
+            <p class="text-xs uppercase tracking-wider text-slate-400">Agent Budget &amp; Guardrails</p>
+            <h2 class="text-xl font-mono font-semibold text-white mt-0.5">{{ summary.agent_id }}</h2>
+            <p class="text-[11px] font-mono text-slate-400 mt-1 break-all">
+              Wallet: {{ summary.payer_address if summary.payer_address else "Unbound (any signer)" }}
+            </p>
+          </div>
+          {% if summary.is_blocked %}
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">
+              BLOCKED
+            </span>
+          {% else %}
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              ACTIVE
+            </span>
+          {% endif %}
+        </div>
+
+        <!-- Utilization Bar -->
+        <div class="mt-5">
+          <div class="flex justify-between text-xs mb-1.5">
+            <span class="text-slate-400">Daily Spend Used ({{ utilization_pct }}%)</span>
+            <span class="font-mono text-slate-200">{{ summary.spent_today }} / {{ summary.daily_cap }} USDC</span>
+          </div>
+          <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+            <div
+              class="h-full transition-all duration-300 {% if utilization_pct >= 90 %}bg-rose-500{% elif utilization_pct >= 70 %}bg-amber-400{% else %}bg-emerald-500{% endif %}"
+              style="width: {{ utilization_pct }}%"
+            ></div>
+          </div>
+        </div>
+
+        <!-- Key Metrics -->
+        <dl class="grid grid-cols-2 gap-4 mt-6 pt-5 border-t border-slate-800 text-sm">
+          <div>
+            <dt class="text-xs text-slate-400">Remaining Today</dt>
+            <dd class="font-mono font-semibold text-emerald-400 mt-0.5">{{ summary.remaining_daily_cap }} USDC</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-slate-400">Max Per Request</dt>
+            <dd class="font-mono font-semibold text-slate-200 mt-0.5">{{ summary.max_per_request }} USDC</dd>
+          </div>
+          <div class="col-span-2">
+            <dt class="text-xs text-slate-400">Next UTC Cap Reset</dt>
+            <dd class="font-mono text-xs text-slate-300 mt-0.5">{{ summary.cap_reset_at }}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div>
+        <!-- Add / Update Agent Form -->
+        <form
+          hx-post="/dashboard/actions/create-agent"
+          hx-target="#agent-panel"
+          hx-swap="innerHTML"
+          class="mt-6 pt-4 border-t border-slate-800 space-y-2 text-xs"
+        >
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input
+              type="text"
+              name="agent_id"
+              placeholder="agent-gamma-03"
+              required
+              class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
+            />
+            <input
+              type="text"
+              name="max_per_request"
+              value="0.25"
+              placeholder="Max/req"
+              required
+              class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono focus:outline-none focus:border-sky-500"
+            />
+            <input
+              type="text"
+              name="daily_cap"
+              value="5.00"
+              placeholder="Daily cap"
+              required
+              class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono focus:outline-none focus:border-sky-500"
+            />
+          </div>
+          <div class="flex gap-2">
+            <input
+              type="text"
+              name="payer_address"
+              placeholder="Optional bound 0x... wallet"
+              class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono placeholder-slate-500 focus:outline-none focus:border-sky-500"
+            />
+            <button
+              type="submit"
+              class="bg-sky-600 hover:bg-sky-500 text-white font-semibold rounded-lg px-3.5 py-1.5 transition shrink-0"
+            >
+              + Add Agent
+            </button>
+          </div>
+        </form>
+
+        <!-- Kill-Switch Form -->
+        <form
+          hx-post="/dashboard/actions/toggle-block"
+          hx-target="#agent-panel"
+          hx-swap="innerHTML"
+          class="mt-4 pt-4 border-t border-slate-800"
+        >
+          <input type="hidden" name="agent_id" value="{{ summary.agent_id }}" />
+          <button
+            type="submit"
+            class="w-full py-2 px-4 rounded-lg text-xs font-semibold tracking-wide uppercase transition {% if summary.is_blocked %}bg-emerald-600 hover:bg-emerald-500 text-white{% else %}bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40{% endif %}"
+          >
+            {% if summary.is_blocked %}Unblock Agent Wallet{% else %}Emergency Freeze Agent{% endif %}
+          </button>
+        </form>
+      </div>
+      {% else %}
+        <p class="text-sm text-slate-400">No agent record found in <code>agent_budgets</code>.</p>
+      {% endif %}
+    </section>
+
+    <!-- HTTP 402 Handshake Visualizer -->
+    <section class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div>
+          <p class="text-xs uppercase tracking-wider text-slate-400">Interactive Protocol Inspector</p>
+          <h2 class="text-lg font-semibold text-white">HTTP 402 Micropayment Handshake</h2>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <form hx-post="/dashboard/actions/simulate" hx-target="#agent-panel" hx-swap="innerHTML">
+            <input type="hidden" name="agent_id" value="{{ selected_agent_id }}" />
+            <input type="hidden" name="mode" value="normal" />
+            <button
+              type="submit"
+              class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition"
+            >
+              Simulate Paid Call (0.05 USDC)
+            </button>
+          </form>
+
+          <form hx-post="/dashboard/actions/simulate" hx-target="#agent-panel" hx-swap="innerHTML">
+            <input type="hidden" name="agent_id" value="{{ selected_agent_id }}" />
+            <input type="hidden" name="mode" value="replay" />
+            <button
+              type="submit"
+              class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-amber-300 transition"
+              title="Re-sends the previous signed nonce to verify replay rejection"
+            >
+              Test Replay Attack
+            </button>
+          </form>
+        </div>
+      </div>
+
+      {% if trace %}
+      <div class="space-y-3 text-xs">
+        <!-- Step 1 -->
+        <div class="p-3.5 rounded-lg bg-slate-950 border border-slate-800">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-semibold text-slate-200">1. Unpaid Request &rarr; Gateway Challenge</span>
+            <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 font-mono">HTTP {{ trace.step1_status }}</span>
+          </div>
+          {% set opt = trace.challenge.accepts[0] if trace.challenge.accepts else {} %}
+          {% set pay_to = opt.payTo or "" %}
+          <p class="text-slate-400 font-mono">
+            PAYMENT-REQUIRED: {{ opt.maxAmountRequired or "n/a" }} {{ opt.asset or "" }} on {{ opt.network or "" }} &rarr; {{ pay_to[:14] }}{% if pay_to|length > 14 %}...{% endif %}
+          </p>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="p-3.5 rounded-lg bg-slate-950 border border-slate-800">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-semibold text-slate-200">
+              2. Agent EIP-712 Authorization {% if trace.mode == 'replay' %}(Replayed Nonce){% endif %}
+            </span>
+            <span class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 font-mono">EIP-712</span>
+          </div>
+          <p class="text-slate-400 font-mono break-all">
+            Signer: {{ trace.signed_payload.payer }} &middot; Nonce: {{ trace.signed_payload.nonce }}
+          </p>
+        </div>
+
+        <!-- Step 3 -->
+        <div class="p-3.5 rounded-lg bg-slate-950 border {% if trace.step3_status == 200 %}border-emerald-500/40{% else %}border-rose-500/40{% endif %}">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-semibold text-slate-200">3. Gateway Verification &amp; Settlement Result</span>
+            <span class="px-2 py-0.5 rounded font-mono {% if trace.step3_status == 200 %}bg-emerald-500/15 text-emerald-300{% else %}bg-rose-500/15 text-rose-300{% endif %}">
+              HTTP {{ trace.step3_status }}
+            </span>
+          </div>
+          {% if trace.receipt %}
+            <p class="text-emerald-300 font-mono">
+              PAYMENT-RESPONSE Receipt: {{ trace.receipt.receiptCode }} &middot; Settled {{ trace.receipt.amount }} {{ trace.receipt.asset }}
+            </p>
+          {% else %}
+            <p class="text-rose-300 font-mono">
+              Blocked by Guardrail: {{ trace.response_body.detail if trace.response_body is mapping else trace.response_body }}
+            </p>
+          {% endif %}
+        </div>
+      </div>
+      {% else %}
+      <div class="h-48 rounded-lg border border-dashed border-slate-800 flex flex-col items-center justify-center text-center p-6">
+        <p class="text-sm text-slate-300 font-medium">No simulated request yet</p>
+        <p class="text-xs text-slate-500 mt-1 max-w-md">
+          Click <strong>Simulate Paid Call</strong> above to watch the gateway issue a 402 challenge, verify an EIP-712 signature, deduct from the PostgreSQL daily cap, and return a receipt.
+        </p>
+      </div>
+      {% endif %}
+    </section>
+  </div>
+
+  <!-- Protected Routes Pricing -->
+  <section class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+      <h3 class="text-sm font-semibold text-white">Protected Endpoints &amp; Pricing</h3>
+      <span class="text-xs text-slate-400">Configured in <code>protected_routes</code></span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead class="bg-slate-950/60 text-slate-400 uppercase">
+          <tr>
+            <th class="px-6 py-3">Method</th>
+            <th class="px-6 py-3">Path</th>
+            <th class="px-6 py-3">Price</th>
+            <th class="px-6 py-3">Network</th>
+            <th class="px-6 py-3">Pay To</th>
+            <th class="px-6 py-3">Status</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800 font-mono">
+          {% for r in routes %}
+          <tr>
+            <td class="px-6 py-3 text-emerald-400 font-semibold">{{ r.method }}</td>
+            <td class="px-6 py-3 text-slate-200">{{ r.path }}</td>
+            <td class="px-6 py-3 text-white">{{ r.price_amount }} {{ r.asset_symbol }}</td>
+            <td class="px-6 py-3 text-slate-400">{{ r.network }}</td>
+            <td class="px-6 py-3 text-slate-400">{{ r.pay_to[:18] }}{% if r.pay_to|length > 18 %}...{% endif %}</td>
+            <td class="px-6 py-3">
+              <span class="px-2 py-0.5 rounded {% if r.is_active %}bg-emerald-500/15 text-emerald-400{% else %}bg-slate-700/50 text-slate-400{% endif %}">
+                {{ "ACTIVE" if r.is_active else "DISABLED" }}
+              </span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Recent Payment Receipts -->
+  <section class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+      <h3 class="text-sm font-semibold text-white">Recent Settled Receipts ({{ selected_agent_id }})</h3>
+      <span class="text-xs text-slate-400">Immutable audit log in <code>payment_receipts</code></span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead class="bg-slate-950/60 text-slate-400 uppercase">
+          <tr>
+            <th class="px-6 py-3">Receipt Code</th>
+            <th class="px-6 py-3">Endpoint</th>
+            <th class="px-6 py-3">Amount</th>
+            <th class="px-6 py-3">Network</th>
+            <th class="px-6 py-3">Status</th>
+            <th class="px-6 py-3">Timestamp (UTC)</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800 font-mono">
+          {% if summary and summary.recent_receipts %}
+            {% for rcpt in summary.recent_receipts %}
+            <tr>
+              <td class="px-6 py-3 text-sky-400">{{ rcpt.receipt_code }}</td>
+              <td class="px-6 py-3 text-slate-200">{{ rcpt.method }} {{ rcpt.path }}</td>
+              <td class="px-6 py-3 text-emerald-400 font-semibold">{{ rcpt.amount }} {{ rcpt.asset }}</td>
+              <td class="px-6 py-3 text-slate-400">{{ rcpt.network }}</td>
+              <td class="px-6 py-3">
+                <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400">{{ rcpt.status }}</span>
+              </td>
+              <td class="px-6 py-3 text-slate-400">{{ rcpt.created_at }}</td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="6" class="px-6 py-6 text-center text-slate-500 font-sans">
+                No payment receipts recorded yet for {{ selected_agent_id }}.
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

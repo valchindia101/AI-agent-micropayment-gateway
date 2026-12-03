@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>x402 AI Agent Micropayment Gateway</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-10">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <span class="px-2.5 py-1 rounded-md bg-emerald-500/15 text-emerald-400 font-mono text-xs font-semibold border border-emerald-500/30">
+          HTTP 402 · x402 v2
+        </span>
+        <div>
+          <h1 class="text-lg font-semibold tracking-tight text-white">AI Agent Micropayment Gateway</h1>
+          <p class="text-xs text-slate-400">EIP-712 Verification · PostgreSQL Spend Guardrails · POS Ready</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <label for="agent-select" class="text-xs uppercase tracking-wider text-slate-400">Active Agent</label>
+        <select
+          id="agent-select"
+          name="agent_id"
+          hx-get="/dashboard/partials/agent-panel"
+          hx-target="#agent-panel"
+          hx-swap="innerHTML"
+          class="bg-slate-800 border border-slate-700 text-sm text-white rounded-lg px-3 py-1.5 focus:outline-none focus:border-emerald-500"
+        >
+          {% for ag in agents %}
+            <option value="{{ ag.agent_id }}" {% if ag.agent_id == selected_agent_id %}selected{% endif %}>
+              {{ ag.agent_id }} ({{ ag.spent_today }} / {{ ag.daily_cap }} USDC)
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <main id="agent-panel" class="max-w-7xl mx-auto px-6 py-8">
+    {% include "partials/agent_panel.html" %}
+  </main>
+</body>
+</html>
